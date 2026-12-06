@@ -9,20 +9,23 @@ line-break and bold/italic structure, oversized entries, and suspicious short .s
 prints one sample entry as plain text (⏎ = line break, ** = bold, _ = italic).
 """
 import gzip
+import html
 import random
 import re
 import struct
 import sys
 from pathlib import Path
 
-import lxml.html
+
+def text(h):
+    return html.unescape(re.sub(r"<[^>]*>", "", h))
 
 
 def plain(h):
     h = re.sub(r"<div[^>]*>", "\n", h)
-    h = re.sub(r"</?b[^>]*>", "**", h)
-    h = re.sub(r"</?i[^>]*>", "_", h)
-    t = lxml.html.fromstring("<p>" + h + "</p>").text_content()
+    h = re.sub(r"</?b(?:\s[^>]*)?>", "**", h)
+    h = re.sub(r"</?i(?:\s[^>]*)?>", "_", h)
+    t = text(h)
     return [re.sub(r"[ \t]+", " ", l).strip() for l in t.splitlines() if l.strip()]
 
 
@@ -58,8 +61,7 @@ def check(root, n):
     assert b"x-dictionary:" not in D, "unconverted links"
 
     hw = {w for w, _, _ in words}
-    links = [lxml.html.fromstring(f"<p>{l.decode()}</p>").text_content()
-             for l in re.findall(rb'href="bword://([^"]*)"', D)]
+    links = [text(l.decode()) for l in re.findall(rb'href="bword://([^"]*)"', D)]
     bad = [l for l in links if l not in hw]
     sample = random.sample(words, min(2000, len(words)))
     with_div = sum(b"<div" in D[o:o + s] for _, o, s in sample) / len(sample)

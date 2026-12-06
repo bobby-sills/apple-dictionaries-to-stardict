@@ -4,6 +4,8 @@ Convert the dictionaries that ship with macOS (Dictionary.app) into
 [StarDict](https://stardict-4.sourceforge.net/StarDictFileFormat) format for e-readers such as
 [KOReader](https://koreader.rocks/) and [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader).
 
+It reads Apple's dictionary files directly and needs nothing but Python: no packages to install.
+
 This repo contains only the conversion scripts. **No dictionary content is included.** The
 dictionaries are licensed to you through macOS by their publishers (Oxford University Press,
 Duden, PONS, Larousse and others), so convert your own copies for personal use and don't
@@ -19,21 +21,26 @@ Each dictionary becomes a folder of standard StarDict files:
 | `NAME.idx` | Sorted headword index |
 | `NAME.dict.dz` | Definitions as HTML, dictzip-compressed |
 | `NAME.syn` | Alternate forms that lead to a headword (see below) |
-| `NAME.css` | Styling for readers that load it (KOReader) |
+| `NAME.css` | Spacing for readers that load it (KOReader) |
 
-Tested with 76 of the 78 dictionaries Apple offers for macOS 15. The two untested are TTY
-Abbreviations and Cantonese - English. Bilingual dictionaries are split into one dictionary per
-direction (e.g. `ES-EN` Spanish → English and `EN-ES` English → Spanish), giving 117 StarDict
-dictionaries in total.
+`build_all.py` covers 76 of the 78 dictionaries Apple offers for macOS 15 (not TTY Abbreviations
+or Cantonese - English). Bilingual dictionaries are split into one dictionary per direction
+(e.g. `ES-EN` Spanish → English and `EN-ES` English → Spanish), giving 117 StarDict dictionaries
+in total.
 
 What the converter does beyond a straight dump:
 
 - **Readable without CSS.** Senses, examples and sections get real `<div>`, `<b>` and `<i>`
   tags, so entries are laid out properly on readers that ignore CSS (CrossPoint). The `.css`
-  file adds spacing for readers that use it.
+  file only adds spacing, so text stays one size throughout.
+- **No repeated headword.** Readers already show the word as the entry's title, so each entry
+  starts with its pronunciation and grammar instead (*cheval* opens on "chevaux"). Homograph
+  numbers stay as superscripts (*être*¹ the verb, *être*² the noun). Headwords that endings
+  attach to (Russian *неужи́вчивост|ь и*, German *Lụftbefeuchter -s, -*) are kept.
 - **Word forms in `.syn`.** Looking up an inflected or variant form finds the entry:
   *mice → mouse*, *went → go*, *chevaux → cheval*, *généreuse → généreux* (French endings like
-  "généreux, *euse*" are expanded to full words).
+  "généreux, *euse*" are expanded to full words). Every lookup key Dictionary.app itself uses
+  is included too, which covers full verb conjugations: *allé → aller*, *suis → suivre, être*.
 - **Lookups match how words are printed in books:**
   - Hebrew and Arabic: headwords are written with vowel points that ordinary text omits, so
     unpointed spellings are indexed too. Ambiguous ones point at every match.
@@ -47,30 +54,28 @@ What the converter does beyond a straight dump:
 
 - macOS with the dictionaries you want installed: open **Dictionary**, go to
   **Dictionary → Settings**, and tick them.
-- Python 3.11. apple-peeler needs `lxml` 4.x, which has no prebuilt package for newer Pythons
-  and is unlikely to compile on them. With Homebrew: `brew install python@3.11`.
+- Python 3.8 or later. The `python3` that comes with Xcode's command line tools works; nothing
+  else needs installing.
 
 ## Setup
 
 ```sh
 git clone https://github.com/bobby-sills/apple-dictionaries-to-stardict.git
 cd apple-dictionaries-to-stardict
-python3.11 -m venv venv
-./venv/bin/pip install -r requirements.txt
 ```
 
 ## Quick start
 
 Most people only want an English dictionary, plus maybe a thesaurus or one other language.
-Each recipe is two commands: extract with apple-peeler, then convert with `build_all.py`. The
+Each recipe is two commands: extract with `extract.py`, then convert with `build_all.py`. The
 result is a folder in `stardict/` to copy to your reader (see
 [Installing on a reader](#installing-on-a-reader)).
 
 ### American English dictionary
 
 ```sh
-./venv/bin/apple-peeler -d "New Oxford American Dictionary" --out output
-./venv/bin/python build_all.py NOAD
+python3 extract.py -d "New Oxford American Dictionary"
+python3 build_all.py NOAD
 ```
 
 → `stardict/NOAD/`. Takes under a minute.
@@ -78,8 +83,8 @@ result is a folder in `stardict/` to copy to your reader (see
 ### British English dictionary
 
 ```sh
-./venv/bin/apple-peeler -d "Oxford Dictionary of English" --out output
-./venv/bin/python build_all.py ODE
+python3 extract.py -d "Oxford Dictionary of English"
+python3 build_all.py ODE
 ```
 
 → `stardict/ODE/`
@@ -90,20 +95,20 @@ The two thesauri are the same book in American and British spelling, so pick one
 
 ```sh
 # American spelling (color, analyze)
-./venv/bin/apple-peeler -d "Oxford American Writer's Thesaurus" --out output
-./venv/bin/python build_all.py OAWT
+python3 extract.py -d "Oxford American Writer's Thesaurus"
+python3 build_all.py OAWT
 
 # British spelling (colour, analyse)
-./venv/bin/apple-peeler -d "Oxford Thesaurus of English" --out output
-./venv/bin/python build_all.py OTE
+python3 extract.py -d "Oxford Thesaurus of English"
+python3 build_all.py OTE
 ```
 
 ### All four English dictionaries at once
 
 ```sh
-./venv/bin/apple-peeler -d "New Oxford American Dictionary" -d "Oxford Dictionary of English" \
-    -d "Oxford American Writer's Thesaurus" -d "Oxford Thesaurus of English" --out output
-./venv/bin/python build_all.py NOAD ODE OAWT OTE
+python3 extract.py -d "New Oxford American Dictionary" -d "Oxford Dictionary of English" \
+    -d "Oxford American Writer's Thesaurus" -d "Oxford Thesaurus of English"
+python3 build_all.py NOAD ODE OAWT OTE
 ```
 
 ### Add another language
@@ -111,16 +116,16 @@ The two thesauri are the same book in American and British spelling, so pick one
 Bilingual dictionaries become two StarDict dictionaries, one per direction. For example, Spanish:
 
 ```sh
-./venv/bin/apple-peeler -d "Spanish - English" --out output
-./venv/bin/python build_all.py ES-EN EN-ES     # Spanish → English and English → Spanish
+python3 extract.py -d "Spanish - English"
+python3 build_all.py ES-EN EN-ES     # Spanish → English and English → Spanish
 ```
 
 For definitions written in the language itself (a Spanish dictionary in Spanish), add the
 single-language dictionary:
 
 ```sh
-./venv/bin/apple-peeler -d "Spanish" --out output
-./venv/bin/python build_all.py ES
+python3 extract.py -d "Spanish"
+python3 build_all.py ES
 ```
 
 Common languages:
@@ -136,11 +141,11 @@ Common languages:
 | Chinese (Simplified) | `"Simplified Chinese - English"`, `"The Standard Dictionary of Contemporary Chinese"` | `ZHS-EN EN-ZHS`, `ZHS` |
 
 Every other language follows the same pattern. The full list of build names, with the matching
-apple-peeler names, is in `build_all.py`.
+dictionary names, is in `build_all.py`.
 
-> **"Invalid value for '--dictionary' / '-d'"** means the dictionary isn't installed (or the
-> name is misspelled; the error lists every valid name). Tick it in **Dictionary → Settings**
-> and run the command again.
+> **"Not installed (or misspelled)"** means the dictionary isn't installed or the name is
+> misspelled. `python3 extract.py --list` shows every installed name. Tick missing ones in
+> **Dictionary → Settings** and run the command again.
 
 ### Copy to your reader
 
@@ -160,24 +165,26 @@ The full reference for each step.
 
 ### 1. Extract the dictionaries to XML
 
-[apple-peeler](https://pypi.org/project/apple-peeler/) decompresses each dictionary's
-`Body.data` into XML in `output/`:
+`extract.py` reads each dictionary bundle and writes two files per dictionary to `output/`:
+
+- `NAME.xml`: every entry, from the bundle's `Body.data`
+- `NAME.keys.tsv`: every lookup key Dictionary.app searches (inflections, conjugations,
+  phrases), from `KeyText.data`
 
 ```sh
-# See which dictionaries are available
-./venv/bin/apple-peeler --help
+# See which dictionaries are installed
+python3 extract.py --list
 
 # Extract specific ones (repeat -d), or omit -d to extract everything
-./venv/bin/apple-peeler -d "New Oxford American Dictionary" -d "French - English" --out output
+python3 extract.py -d "New Oxford American Dictionary" -d "French - English"
 ```
 
-Extracting everything takes about a minute and uses about 9 GB.
+Extracting everything takes a few minutes and several GB of disk space.
 
-The **Apple Dictionary** (Apple product terms) isn't readable by apple-peeler. Prepare it
-separately:
+The **Apple Dictionary** (Apple product terms) has no `Body.data`. Prepare it separately:
 
 ```sh
-./venv/bin/python prep_apple_dictionary.py
+python3 prep_apple_dictionary.py
 ```
 
 ### 2. Convert to StarDict
@@ -185,13 +192,13 @@ separately:
 Build every dictionary listed in `build_all.py` (about 40 minutes for all 117):
 
 ```sh
-./venv/bin/python build_all.py
+python3 build_all.py
 ```
 
 Or only the ones you want, by the folder names listed in `build_all.py`:
 
 ```sh
-./venv/bin/python build_all.py NOAD FR-EN EN-FR
+python3 build_all.py NOAD FR-EN EN-FR
 ```
 
 Results go to `stardict/<NAME>/`. `build_all.py` reports an error for any dictionary whose
@@ -200,7 +207,7 @@ XML hasn't been extracted.
 To convert a single file by hand:
 
 ```sh
-./venv/bin/python to_stardict.py "output/French - English.xml" stardict FR-EN \
+python3 to_stardict.py "output/French - English.xml" stardict FR-EN \
     --bookname "French → English" --ids '^f_'
 ```
 
@@ -209,12 +216,14 @@ To convert a single file by hand:
 | `--bookname` | Name shown in the reader |
 | `--ids REGEX` | Keep only entries whose id matches, used to split bilingual dictionaries by direction. In Apple's files the letter before `_` is the source language (`e_` = English). |
 | `--unmark CHARS` | Combining marks that are only pronunciation hints in headwords; headwords are also indexed without them |
+| `--pron ipa\|respell` | Where an entry gives both IPA and a US respelling (NOAD), which to keep. Default `ipa`; `build_all.py` uses `respell` for NOAD, as Dictionary.app does |
+| `--keep-headword` | Keep the headword at the top of each entry |
 
 ### 3. Check the output (optional)
 
 ```sh
-./venv/bin/python check_stardict.py              # every dictionary
-./venv/bin/python check_stardict.py stardict FR  # just one
+python3 check_stardict.py              # every dictionary
+python3 check_stardict.py stardict FR  # just one
 ```
 
 This verifies file integrity and link resolution, reports layout coverage and suspicious word
@@ -246,13 +255,18 @@ Copy the dictionary folders you want:
 
 ## How it works
 
+- `extract.py`: reads Apple's binary format. `Body.data` is a run of zlib-compressed chunks of
+  length-prefixed XML records. `KeyText.data` is a similar run of compressed blocks whose records
+  hold UTF-16 lookup keys, each with the address (chunk offset, record offset) of the entry it
+  opens.
 - `build_all.py`: the list of dictionaries, with display names, direction splits and unmark
   settings. It runs `to_stardict.py` for each.
-- `to_stardict.py`: parses entries, maps Apple's CSS classes to block, bold and italic tags,
-  rewrites links, collects word forms, and writes the `.ifo`, `.idx`, `.syn` and `.css` files
-  plus a dictzip `.dict.dz` (written directly, so `dictzip` isn't required).
+- `to_stardict.py`: parses entries with Python's built-in HTML parser, maps Apple's CSS classes
+  to block, bold and italic tags, rewrites links, drops the repeated headword, collects word
+  forms, and writes the `.ifo`, `.idx`, `.syn` and `.css` files plus a dictzip `.dict.dz`
+  (written directly, so `dictzip` isn't required).
 - `prep_apple_dictionary.py`: reshapes the Apple Dictionary's bundled source XML into
-  apple-peeler's format.
+  `extract.py`'s format.
 - `check_stardict.py`: validates the output.
 
 ## License
@@ -260,6 +274,7 @@ Copy the dictionary folders you want:
 The scripts are under the [MIT License](LICENSE). The license covers this code only, not the
 dictionaries it converts, which remain their publishers' copyrighted works.
 
-Credit to [apple-peeler](https://pypi.org/project/apple-peeler/) for the extraction, and to
-Joseph Gentle's
-[write-up on the Apple dictionary format](https://josephg.com/blog/reverse-engineering-apple-dictionaries).
+Credit to Joseph Gentle's
+[write-up on the Apple dictionary format](https://josephg.com/blog/reverse-engineering-apple-dictionaries),
+and to [apple-peeler](https://pypi.org/project/apple-peeler/), which earlier versions used for
+extraction.

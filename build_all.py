@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild every StarDict dictionary in stardict/ from the apple-peeler XML in output/.
+"""Rebuild every StarDict dictionary in stardict/ from the XML that extract.py wrote to output/.
 
 Usage: build_all.py [BASENAME ...]   (no arguments = build everything)
 """
@@ -59,7 +59,7 @@ DICTS = [
     ('ODE', 'Oxford Dictionary of English', 'Oxford Dictionary of English', None),
     ('OAWT', "Oxford American Writer's Thesaurus", "Oxford American Writer's Thesaurus", None),
     ('OTE', 'Oxford Thesaurus of English', 'Oxford Thesaurus of English', None),
-    # output/Apple Dictionary.xml comes from prep_apple_dictionary.py, not apple-peeler
+    # output/Apple Dictionary.xml comes from prep_apple_dictionary.py, not extract.py
     ('APPLE', 'Apple Dictionary', 'Apple Dictionary', None),
     # Single-language
     ('BG', 'Bulgarian', 'Bulgarian: Тълковен речник на съвременния български език', None),
@@ -115,6 +115,10 @@ UNMARK = {
     'DE-FR': '̣̱',  # PONS stress dots/lines under German vowels: Ạnschluss, a̱ß
 }
 
+# NOAD gives both IPA and a US respelling (ˈrəniNG). Dictionary.app shows the respelling by
+# default, so keep that one here; everywhere else the IPA is kept.
+RESPELL = {'NOAD'}
+
 
 def main():
     wanted = set(sys.argv[1:])
@@ -128,6 +132,8 @@ def main():
             cmd += ['--ids', ids]
         if unmark:
             cmd += ['--unmark', unmark]
+        if base in RESPELL:
+            cmd += ['--pron', 'respell']
         out = subprocess.run(cmd, capture_output=True, text=True)
         last = (out.stdout.strip().splitlines() or [''])[-1]
         print(f'{base:7} {last if out.returncode == 0 else "FAILED: " + out.stderr.strip()[-300:]}', flush=True)

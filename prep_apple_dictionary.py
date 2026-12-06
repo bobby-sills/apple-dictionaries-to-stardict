@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Reshape the Apple Dictionary's source XML into apple-peeler's format for to_stardict.py.
+"""Reshape the Apple Dictionary's source XML into extract.py's format for to_stardict.py.
 
-apple-peeler skips the Apple Dictionary because its data lives in per-language .lproj folders,
-but each folder ships the dictionary's source as plain AppleDictionary.xml. That source has no
-d:title; the title is the <h1>, and extra lookup terms are <d:index> values. This writes entries
+The Apple Dictionary has no Body.data for extract.py to read: its data lives in per-language
+.lproj folders, and each folder ships the dictionary's source as plain AppleDictionary.xml.
+That source has no d:title; the title is the <h1>, and extra lookup terms are <d:index>
+values. This writes entries
 with d:title set, and the extra terms as <span class="alias"> (which to_stardict.py indexes in
 the .syn file and removes from the displayed entry).
 
